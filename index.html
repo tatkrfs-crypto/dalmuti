@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4c0d1b">
+<title>Dalmuti</title>
+<meta name="description" content="친구들과 링크 하나로 모여 각자 폰에서 함께하는 카드 게임 Dalmuti">
+<meta property="og:title" content="Dalmuti">
+<meta property="og:description" content="링크를 누르면 바로 방에 들어와요. 3~8명, 빈자리는 봇이 채워요.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath fill=%22%23e8b53f%22 d=%22M4 24h24l2-14-7 5-7-10-7 10-7-5z%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Gowun+Batang:wght@700&display=swap">
+<style>
+:root{color-scheme:dark;--felt:#6b1426;--felt2:#4c0d1b;--deep:#300810;--txt:#fbefd9;--mut:#e6c9a6;--gold:#e8b53f;--ivory:#fbf5e6;--ink:#26150f;--ok:#9fd38a;--bad:#ff8a7a;--disp:"Gowun Batang",serif;--num:"Cinzel",Georgia,serif}
+:root[data-theme=dark]{--felt:#3d0b17;--felt2:#2b0710;--deep:#1a0409}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--felt:#3d0b17;--felt2:#2b0710;--deep:#1a0409}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 80% at 50% 0%,var(--felt),var(--felt2) 70%,var(--deep));background-attachment:fixed;color:var(--txt);font:16px/1.55 "Pretendard Variable",Pretendard,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 18px;background:rgba(255,255,255,.1)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.go{background:var(--gold);color:#2a1606;font-weight:800}
+.ghost{background:transparent;border:1.5px solid rgba(251,239,217,.35)}
+input{font:inherit;font-size:16px;color:var(--txt);background:rgba(0,0,0,.28);border:1.5px solid rgba(251,239,217,.25);border-radius:12px;min-height:46px;padding:0 14px;width:100%}
+input::placeholder{color:rgba(251,239,217,.5)}
+[hidden]{display:none!important}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 18px 10px;max-width:1240px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:8px;font:900 22px/1 var(--num);letter-spacing:.04em;color:var(--txt);background:none;padding:0;min-height:40px}
+.brand svg{width:28px;height:28px;color:var(--gold)}
+.chip{font-size:14px;color:var(--mut);background:rgba(0,0,0,.25);border-radius:99px;padding:4px 12px}
+.chip b{color:var(--gold);font-family:var(--num);letter-spacing:.06em}
+.sp{flex:1}
+.notice{max-width:1240px;margin:0 auto 6px;padding:10px 18px}
+.notice p{margin:0;background:rgba(0,0,0,.3);border-left:4px solid var(--gold);border-radius:10px;padding:10px 14px;font-size:15px}
+</style>
+<header class="bar">
+  <button class="brand" id="home" aria-label="처음 화면으로">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M4 24h24l2-14-7 5-7-10-7 10-7-5z"/><rect fill="currentColor" x="4" y="26" width="24" height="3" rx="1"/></svg>
+    Dalmuti
+  </button>
+  <span class="chip" id="roomChip" hidden>방 <b id="roomChipCode"></b></span>
+  <span class="sp"></span>
+</header>
+<div class="notice" id="notice" hidden><p id="noticeText"></p></div>
+
+<style>
+.lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center;padding-top:18px;padding-bottom:28px}
+.lobby h1{font:900 clamp(44px,7vw,72px)/1.05 var(--num);letter-spacing:.04em;margin:0 0 12px;color:var(--gold)}
+.lead{color:var(--mut);margin:0 0 22px;max-width:34em}
+.form{display:grid;gap:12px;max-width:460px}
+.form label{font-size:14px;color:var(--mut);display:grid;gap:6px}
+.joinrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#codeIn{text-transform:uppercase;letter-spacing:.2em;font-family:var(--num);font-weight:700}
+.or{font-size:14px;color:var(--mut);text-align:center}
+.conn{font-size:14px;color:var(--mut);margin-top:6px}
+.fan{position:relative;height:clamp(240px,34vw,400px);display:grid;place-items:center}
+.fan .disc{position:absolute;inset:6% 4%;border-radius:50%;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.08),rgba(0,0,0,.25));border:2px solid rgba(232,181,63,.25)}
+.fan .card{position:absolute;width:clamp(96px,12vw,140px);transform-origin:50% 120%;box-shadow:0 14px 30px rgba(0,0,0,.45)}
+.rooms{margin-top:26px}
+.rooms h2{font:700 20px/1.2 var(--disp);margin:0 0 10px}
+.rlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rlist li{display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.22);border-radius:12px;padding:8px 8px 8px 14px}
+.rlist .rc{font:900 18px/1 var(--num);color:var(--gold);letter-spacing:.08em}
+.rlist .ri{flex:1;font-size:14px;color:var(--mut)}
+.rlist .empty{background:none;padding:0;color:var(--mut);font-size:15px}
+@media (max-width:760px){.lobby{grid-template-columns:minmax(0,1fr)}.fan{order:-1;height:220px}.fan .card{width:92px}}
+</style>
+<main id="lobby" class="wrap lobby">
+  <div>
+    <h1>Dalmuti</h1>
+    <p class="lead">방을 만들고 링크를 친구들에게 보내면, 각자 휴대폰이나 컴퓨터에서 같은 판을 실시간으로 함께 해요. 가입은 필요 없어요. 3~8명, 모자란 자리는 봇이 채워요.</p>
+    <div class="form">
+      <label>내 이름<input id="nameIn" maxlength="12" autocomplete="nickname" placeholder="친구들에게 보일 이름"></label>
+      <button class="go" id="createBtn">새 방 만들기</button>
+      <div class="or">또는 친구 방에 들어가기</div>
+      <div class="joinrow">
+        <input id="codeIn" maxlength="4" placeholder="방 코드" aria-label="방 코드" autocomplete="off">
+        <button id="joinBtn">입장</button>
+      </div>
+      <div class="conn" id="conn">연결하는 중…</div>
+    </div>
+    <div class="rooms" id="roomsBox" hidden>
+      <h2>열려 있는 방</h2>
+      <ul class="rlist" id="roomList"></ul>
+    </div>
+  </div>
+  <div class="fan" aria-hidden="true" id="fan"><div class="disc"></div></div>
+</main>
+
+<style>
+.view{padding-top:8px;padding-bottom:30px}
+.wait{max-width:640px;margin:0 auto;display:grid;gap:16px}
+.codecard{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:rgba(0,0,0,.25);border:2px solid rgba(232,181,63,.35);border-radius:18px;padding:16px 20px}
+.codecard .lbl{color:var(--mut);font-size:14px}
+.codecard strong{font:900 48px/1 var(--num);color:var(--gold);letter-spacing:.12em}
+.hint{color:var(--mut);margin:0;font-size:15px}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.plist li{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.2);border-radius:12px;padding:6px 6px 6px 14px;min-height:52px}
+.plist .pn{flex:1;font-weight:700}
+.tag{font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;background:rgba(255,255,255,.12);color:var(--mut)}
+.tag.host{background:var(--gold);color:#2a1606}
+.tag.you{background:var(--ivory);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.small{min-height:36px;padding:0 12px;font-size:14px}
+.sharebox{flex:1 1 260px;display:grid;gap:8px}
+.linkrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.linkrow code{flex:1 1 180px;font-size:14px;background:rgba(0,0,0,.3);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere;color:var(--txt)}
+.warn{background:rgba(255,138,122,.15);border-radius:10px;padding:8px 12px;color:var(--txt)}
+</style>
+<main id="roomView" class="wrap view" hidden></main>
+
+<style>
+.tbl{display:grid;gap:12px}
+.seats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.seat{background:rgba(0,0,0,.24);border-radius:14px;padding:8px 12px;display:grid;gap:2px;border:2px solid transparent;position:relative}
+.seat.turn{border-color:var(--gold);background:rgba(232,181,63,.14)}
+.seat.me .nm::after{content:" (나)";color:var(--mut);font-weight:400}
+.seat.done{opacity:.6}
+.seat .nm{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat .ln{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:var(--mut)}
+.seat .st{font-weight:700;color:var(--txt)}
+.seat.turn .st{color:var(--gold)}
+.role{justify-self:start;font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;background:rgba(255,255,255,.12)}
+.role.gd{background:var(--gold);color:#2a1606}.role.ld{background:#f1d79a;color:#2a1606}.role.lp{background:#8a5d4a}.role.gp{background:#2a0a10;border:1px solid rgba(255,255,255,.25)}
+.felt{min-height:230px;border-radius:28px;background:radial-gradient(ellipse at 50% 45%,rgba(255,255,255,.07),rgba(0,0,0,.28));border:2px solid rgba(232,181,63,.28);display:grid;place-items:center;padding:18px;text-align:center}
+.felt h3{font:700 22px/1.3 var(--disp);margin:0 0 8px}
+.felt p{margin:0 0 10px;color:var(--mut)}
+.trick{display:flex;justify-content:center;flex-wrap:wrap;gap:0;margin:8px 0 10px}
+.trick .card{width:clamp(70px,11vw,104px);margin:0 -10px;box-shadow:0 10px 22px rgba(0,0,0,.4)}
+.who{font-size:15px;color:var(--mut)}
+.who b{color:var(--txt)}
+.res{list-style:none;margin:0 auto 12px;padding:0;display:grid;gap:6px;max-width:420px;text-align:left}
+.res li{display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.22);border-radius:10px;padding:6px 12px}
+.res .pos{font:900 18px/1 var(--num);color:var(--gold);width:2ch}
+.res .pt{margin-left:auto;font-size:14px;color:var(--mut)}
+.log{font-size:14px;color:var(--mut);display:grid;gap:2px}
+.log div:last-child{color:var(--txt)}
+</style>
+
+<style>
+.mine{position:sticky;bottom:0;background:linear-gradient(transparent,var(--deep) 18%);padding:18px 0 calc(10px + env(safe-area-inset-bottom))}
+.act{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
+.act .msg{flex:1 1 200px;font-size:15px}
+.act .msg b{color:var(--gold)}
+.step{display:flex;align-items:center;gap:4px}
+.step button{min-width:44px;padding:0;font-size:20px}
+.hand{display:flex;gap:8px;overflow-x:auto;padding:18px 2px 8px;scroll-snap-type:x proximity}
+.hand .card:disabled{opacity:1;cursor:default}
+.hand .card{flex:none;width:clamp(68px,9vw,92px);scroll-snap-align:start;transition:transform .15s}
+.hand .card.on{transform:translateY(-12px);box-shadow:0 0 0 3px var(--gold),0 12px 20px rgba(0,0,0,.4)}
+.hand .card.dim{filter:brightness(.62)}
+.card{position:relative;display:grid;place-items:center;aspect-ratio:5/7;padding:0;border-radius:10px;background:var(--ivory);color:var(--ink);border:0;overflow:hidden;min-height:0}
+.card::before{content:"";position:absolute;inset:0 0 auto;height:22%;background:var(--tc)}
+.card .n{position:relative;font:900 clamp(28px,4.4vw,42px)/1 var(--num);margin-top:14%}
+.card .cn{position:relative;font-size:12px;font-weight:700;color:#6b4a38;margin-top:-18%}
+.card .x{position:absolute;top:4px;right:6px;font-size:12px;font-weight:800;color:#fff}
+.card .pk{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);background:var(--gold);color:#2a1606;font-weight:900;font-size:13px;border-radius:99px;padding:0 8px}
+.t1{--tc:#c8901d}.t2{--tc:#a3263a}.t3{--tc:#2c5a8c}.t4{--tc:#7b5532}
+.tj{--tc:repeating-linear-gradient(45deg,#d33f3f 0 10px,#e8b53f 10px 20px)}
+.tj .n{font-family:var(--disp);font-size:clamp(20px,3vw,28px)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ivory);color:var(--ink);font-weight:700;border-radius:12px;padding:10px 16px;box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:9;max-width:calc(100% - 32px)}
+</style>
+
+<style>
+.rules{max-width:1240px;margin:0 auto;padding:0 18px 40px}
+.rules details{background:rgba(0,0,0,.2);border-radius:14px;padding:4px 18px}
+.rules summary{cursor:pointer;font:700 18px/2.6 var(--disp)}
+.rules ol{margin:0 0 14px;padding-left:1.2em;color:var(--mut);display:grid;gap:6px;max-width:70ch}
+.rules b{color:var(--txt)}
+</style>
+<section class="rules">
+  <details id="rulesBox">
+    <summary>규칙 한눈에 보기</summary>
+    <ol>
+      <li><b>카드 80장</b> — 1(달무티) 1장, 2(대주교) 2장 … 12(농노) 12장, 그리고 광대 2장. <b>숫자가 작을수록 강해요.</b></li>
+      <li><b>내기</b> — 선은 같은 숫자 카드를 원하는 장수만큼 내요. 다음 사람은 <b>같은 장수</b>로 <b>더 작은 숫자</b>를 내거나 패스해요. 패스해도 다시 차례가 오면 낼 수 있어요.</li>
+      <li><b>새 선</b> — 나머지가 모두 패스하면 마지막에 낸 사람이 새로 시작해요. 그 사람이 이미 손을 다 털었으면 다음 사람이 시작해요.</li>
+      <li><b>광대</b> — 다른 카드와 함께 내면 그 숫자로 쳐요. 광대만 내면 13이에요.</li>
+      <li><b>신분</b> — 먼저 손을 다 턴 순서대로 다음 판의 대달무티, 소달무티, 평민, 소노예, 대노예가 돼요. 첫 판은 카드 뽑기처럼 무작위예요.</li>
+      <li><b>세금</b> — 판이 시작되면 대노예는 가장 좋은 카드 2장을 대달무티에게, 소노예는 1장을 소달무티에게 바쳐요. 받은 사람은 아무 카드나 같은 장수만큼 돌려줘요.</li>
+      <li><b>혁명</b> — 광대 2장을 받은 사람은 혁명을 선언할 수 있어요. 그 판은 세금이 없고, 대노예가 선언하면 <b>대혁명</b>으로 신분이 통째로 뒤집혀요.</li>
+      <li><b>점수</b> — 판마다 1등이 (인원−1)점, 꼴찌가 0점을 받아 쌓여요.</li>
+    </ol>
+  </details>
+</section>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="firebase-config.js"></script>
+<script src="net.js"></script>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
