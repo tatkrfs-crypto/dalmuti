@@ -127,11 +127,15 @@
     const p = s.players, n = p.length;
     const gd = p[0].id, gp = p[n - 1].id;
     const got = takeBest(s, gp, gd, 2);
+    // 노예가 빼앗긴 카드: 방장 기기에만 두고, 그 노예 본인의 손패 정보로만 보낸다
+    s.taxTaken = {};
+    s.taxTaken[gp] = got.slice();
     log(s, '대노예 ' + nameOf(s, gp) + '님이 대달무티 ' + nameOf(s, gd) + '님께 가장 좋은 카드 2장을 바쳤어요');
     let next = null;
     if (n >= 4) {
       const ld = p[1].id, lp = p[n - 2].id;
       const got2 = takeBest(s, lp, ld, 1);
+      s.taxTaken[lp] = got2.slice();
       log(s, '소노예 ' + nameOf(s, lp) + '님이 소달무티 ' + nameOf(s, ld) + '님께 가장 좋은 카드 1장을 바쳤어요');
       next = { step: 'lesser', from: ld, to: lp, n: 1, got: got2 };
     }
@@ -205,6 +209,8 @@
     s.draw = null;
     s.pile = [];
     s.played = 0;
+    s.taxBack = [];
+    s.taxTaken = {};
     log(s, '— ' + s.round + '판 시작 —');
     const holder = s.players.find(p => s.hands[p.id].filter(c => c === JESTER).length === 2);
     if (holder) {
@@ -292,6 +298,9 @@
         check(isSubset(s.hands[a.id], a.cards), '손에 없는 카드예요');
         s.hands[a.id] = removeCards(s.hands[a.id], a.cards);
         s.hands[s.tax.to] = sortHand(s.hands[s.tax.to].concat(a.cards));
+        // 바친 카드(좋은 패)는 비밀, 돌려준 카드(나쁜 패)는 건네는 순간 모두에게 잠깐 보여 준다(화면 모션용 기록)
+        const back = sortHand(a.cards);
+        s.taxBack = (s.taxBack || []).concat([{ step: s.tax.step, from: a.id, to: s.tax.to, cards: back }]);
         log(s, nameOf(s, a.id) + '님이 ' + nameOf(s, s.tax.to) + '님께 카드 ' + a.cards.length + '장을 돌려줬어요');
         if (s.tax.step === 'great' && s.tax.next) {
           s.tax = s.tax.next;

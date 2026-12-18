@@ -77,6 +77,7 @@
     (S.players || []).forEach(p => { s.counts[p.id] = (S.hands[p.id] || []).length; });
     delete s.hands;
     delete s.seqs;
+    delete s.taxTaken;
     if (s.tax) s.tax = { step: s.tax.step, from: s.tax.from, to: s.tax.to, n: s.tax.n };
     if (s.revo) s.revo = { kind: s.revo.kind || null };
     if (s.draw) s.draw = { size: S.draw.deck.length, picks: S.draw.picks, hist: S.draw.hist, last: S.draw.last, pending: S.draw.pending, rno: S.draw.rno };
@@ -87,6 +88,7 @@
       cards: (S.hands && S.hands[id]) || [],
       got: S.status === 'tax' && S.tax && S.tax.from === id ? S.tax.got : null,
       revo: S.status === 'revolution' && !!S.revo && S.revo.holder === id,
+      taken: (S.status === 'tax' || S.status === 'play') && S.taxTaken && S.taxTaken[id] ? S.taxTaken[id] : null,
       rv: S.rv
     };
   }
@@ -396,7 +398,7 @@
     code = c;
     meta = null; members = []; pub = null; mine = null;
     sel = {}; leaveArm = false; pending = null; leaving = false; wasMember = false;
-    chatLog = []; chatSeen = {}; unread = 0; chatPrimed = false; renderChat();
+    chatLog = []; chatSeen = {}; unread = 0; chatPrimed = false; renderChat(); tbSeen = null;
     if (online) ls.set('dal.room', c);
     try { if (online && location.hash !== '#' + c) location.hash = c; } catch (e) {}
     loadTimer = setTimeout(() => { if (!pub) notice('방 정보를 아직 불러오지 못했어요. 연결이 느린 것 같아요.'); }, 10000);
@@ -485,6 +487,57 @@
     const x = $('hand') ? $('hand').scrollLeft : 0;
     v.innerHTML = (linkUp || !online ? '' : '<p class="hint warn">인터넷 연결이 끊겼어요. 다시 연결되면 이어서 할 수 있어요.</p>') + (s.status === 'lobby' ? waitHTML(s) : tableHTML(s));
     if ($('hand')) $('hand').scrollLeft = x;
+    checkTaxFly(s);
+  }
+
+  // ---------- 세금 반환 모션: 바친 카드는 비밀, 돌려주는 카드만 건네는 순간 잠깐 모두에게 보여 준다 ----------
+  // 방에 들어온 뒤 처음 본 기록은 그냥 넘기고(새로고침·중간 입장 때 다시 재생 안 함), 새로 생긴 기록만 재생한다.
+  let tbSeen = null, flyQ = Promise.resolve();
+  function checkTaxFly(s) {
+    if (!s || !s.players) return;
+    const tb = s.taxBack || [];
+    const key = x => (s.round || 0) + ':' + x.step + ':' + x.from;
+    if (tbSeen === null) { tbSeen = new Set(tb.map(key)); return; }
+    tb.forEach(x => {
+      const k = key(x);
+      if (tbSeen.has(k)) return;
+      tbSeen.add(k);
+      const nm = id => esc(D.nameOf(s, id));
+      const cap = '<b>' + (x.step === 'great' ? '대달무티 ' : '소달무티 ') + nm(x.from) + '</b> → ' + (x.step === 'great' ? '대노예 ' : '소노예 ') + nm(x.to) + '<small>세금 대신 돌려준 카드</small>';
+      const job = { cards: (x.cards || []).slice(0, 4), from: x.from, to: x.to, cap };
+      flyQ = flyQ.then(() => taxFly(job)).catch(() => {});
+    });
+  }
+  function taxFly(job) {
+    return new Promise(done => {
+      if (!code) return done();
+      const el = document.createElement('div');
+      el.className = 'fly';
+      el.setAttribute('aria-live', 'polite');
+      el.innerHTML = '<div class="flycap">' + job.cap + '</div><div class="flycards">' + job.cards.map(c =>
+        '<div class="fc"><div class="card cback b"></div>' + cardHTML(c, ' data-f="1"') + '</div>').join('') + '</div>';
+      document.body.appendChild(el);
+      const w = el.offsetWidth, h = el.offsetHeight;
+      const ctr = node => { if (!node) return null; const r = node.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+      const seat = id => document.querySelector('.seat[data-pid="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+      const mid = ctr(document.querySelector('.felt')) || { x: innerWidth / 2, y: innerHeight / 2 };
+      mid.x = innerWidth / 2;
+      mid.y = Math.max(h / 2 + 72, Math.min(innerHeight - h / 2 - 12, mid.y));
+      const a = ctr(seat(job.from)) || mid, b = ctr(seat(job.to)) || mid;
+      const at = (p, sc) => 'translate(' + Math.round(p.x - w / 2) + 'px,' + Math.round(p.y - h / 2) + 'px) scale(' + sc + ')';
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const frames = still
+        ? [{ transform: at(mid, 1), opacity: 0 }, { transform: at(mid, 1), opacity: 1, offset: 0.1 }, { transform: at(mid, 1), opacity: 1, offset: 0.88 }, { transform: at(mid, 1), opacity: 0 }]
+        : [{ transform: at(a, 0.3), opacity: 0 }, { transform: at(mid, 1.04), opacity: 1, offset: 0.16 }, { transform: at(mid, 1), opacity: 1, offset: 0.2 },
+           { transform: at(mid, 1), opacity: 1, offset: 0.74 }, { transform: at(b, 0.28), opacity: 0 }];
+      let over = false;
+      const finish = () => { if (over) return; over = true; el.remove(); done(); };
+      try {
+        const an = el.animate(frames, { duration: 3800, easing: 'ease-in-out', fill: 'forwards' });
+        an.onfinish = finish; an.oncancel = finish;
+      } catch (e) { el.style.transform = at(mid, 1); }
+      setTimeout(finish, 5000);
+    });
   }
 
   function leaveBtn(s) {
@@ -544,7 +597,7 @@
       const cls = ['seat', p.id === me ? 'me' : '', turn ? 'turn' : '', done >= 0 ? 'done' : ''].join(' ');
       const showRole = s.status === 'end' || s.status === 'draw' ? '' : '<span class="role ' + r.key + '">' + r.label + '</span>';
       const off = !p.bot && mem && mem.online === false ? ' · 연결 끊김' : '';
-      return '<li class="' + cls + '">' + showRole + '<span class="nm">' + esc(p.name) + '</span>' +
+      return '<li class="' + cls + '" data-pid="' + esc(p.id) + '">' + showRole + '<span class="nm">' + esc(p.name) + '</span>' +
         '<span class="ln"><span>' + (s.status === 'draw' || s.status === 'drawn' ? (p.bot ? '봇' : '') + off.replace(' · ', p.bot ? ' · ' : '') : '<i class="mini"></i>' + (p.bot ? '봇 · ' : '') + cnt + '장' + off) + '</span><span class="st">' + st + '</span></span></li>';
     }).join('') + '</ul>';
   }
@@ -601,9 +654,10 @@
       if (t.from === me) {
         const got = M().got || [];
         return '<div><h3>세금을 받았어요</h3><p>' + N(t.to) + '님이 바친 카드:</p><div class="trick">' + got.map(r => cardHTML(r)).join('') + '</div>' +
-          '<p>아래 손패에서 돌려줄 카드 <b>' + t.n + '장</b>을 고르세요. 아무 카드나 괜찮아요.</p></div>';
+          '<p>아래 손패에서 돌려줄 카드 <b>' + t.n + '장</b>을 고르세요. 아무 카드나 괜찮아요.</p><p class="note">돌려주는 카드는 건네줄 때 모두에게 잠깐 보여요</p></div>';
       }
-      return '<div><h3>세금 걷는 중</h3><p>' + label + ' ' + N(t.from) + '님이 ' + N(t.to) + '님께 돌려줄 카드 ' + t.n + '장을 고르고 있어요.</p>' + hostAuto + '</div>';
+      return '<div><h3>세금 걷는 중</h3><p>' + label + ' ' + N(t.from) + '님이 ' + N(t.to) + '님께 돌려줄 카드 ' + t.n + '장을 고르고 있어요.</p><p class="note">바친 카드는 비밀, 돌려주는 카드는 건네줄 때 잠깐 보여요</p>' +
+        ((M().taken || []).length ? '<div class="takenbig"><p>내가 바친 카드 · 나만 보여요</p><div class="trick sm">' + M().taken.map(r => cardHTML(r)).join('') + '</div></div>' : '') + hostAuto + '</div>';
     }
 
     if (s.status === 'end') {
@@ -713,9 +767,11 @@
     } else {
       msg = '다른 사람 차례예요. 카드를 미리 살펴보세요.';
     }
+    const tk = M().taken || [];
+    const takenTxt = tk.length ? '<span class="takenline">내가 바친 카드 ' + tk.map(r => cardHTML(r)).join('') + '<small>나만 보여요</small></span>' : '';
     return '<div class="mine"><div class="act"><span class="msg">' + msg + '</span>' + step + btns + '</div>' +
       (groups ? '<div class="hand" id="hand">' + groups + '</div>' : '') +
-      '<div class="row" style="justify-content:flex-end">' + hostTakeoverBtn() + leaveBtn(s) + '</div></div>';
+      '<div class="row" style="justify-content:' + (takenTxt ? 'space-between' : 'flex-end') + ';align-items:center">' + takenTxt + '<span class="row">' + hostTakeoverBtn() + leaveBtn(s) + '</span></div></div>';
   }
 
   function tableHTML(s) {
@@ -848,6 +904,7 @@
   }
   function renderChat() {
     $('chatN').hidden = !unread;
+    $('chatBtn').classList.toggle('has', unread > 0);
     $('chatN').textContent = unread > 9 ? '9+' : String(unread);
     const ul = $('chatList');
     if (!chatLog.length) { ul.innerHTML = '<p class="hint">아직 메시지가 없어요. 인사해 보세요!</p>'; return; }
