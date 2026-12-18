@@ -203,6 +203,8 @@
     s.players.forEach(p => { if (s.scores[p.id] == null) s.scores[p.id] = 0; });
     s.trick = null; s.lastBy = null; s.passStreak = 0; s.passed = []; s.finished = []; s.tax = null; s.revo = null; s.turn = null;
     s.draw = null;
+    s.pile = [];
+    s.played = 0;
     log(s, '— ' + s.round + '판 시작 —');
     const holder = s.players.find(p => s.hands[p.id].filter(c => c === JESTER).length === 2);
     if (holder) {
@@ -310,6 +312,9 @@
           check(info.rank < s.trick.rank, s.trick.rank + '보다 작은 숫자를 내야 해요');
         }
         s.hands[a.id] = removeCards(s.hands[a.id], a.cards);
+        if (!s.trick) s.pile = [];
+        s.pile = (s.pile || []).concat([{ by: a.id, cards: sortHand(a.cards) }]).slice(-14);
+        s.played = (s.played || 0) + a.cards.length;
         s.trick = { rank: info.rank, count: info.count, cards: sortHand(a.cards), by: a.id };
         s.lastBy = a.id;
         s.passStreak = 0;

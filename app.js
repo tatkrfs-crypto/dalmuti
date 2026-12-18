@@ -24,6 +24,9 @@
   let myName = ls.get('dal.name') || '';
   let pendingCode = null;
   let botTimer = null, botKey = '';
+  let turnKey = '', turnSince = Date.now(), autoArm = false;
+  let chatLog = [], chatSeen = {}, chatOpen = false, unread = 0, lastSend = 0, chatPrimed = false;
+  const QUICK = ['ㅋㅋㅋ', '빨리 내~', '와 대박', '패스 ㄱㄱ', '한 판 더?', 'GG'];
   const baseTitle = document.title;
 
   // ---------- 작은 도우미 ----------
@@ -393,6 +396,7 @@
     code = c;
     meta = null; members = []; pub = null; mine = null;
     sel = {}; leaveArm = false; pending = null; leaving = false; wasMember = false;
+    chatLog = []; chatSeen = {}; unread = 0; chatPrimed = false; renderChat();
     if (online) ls.set('dal.room', c);
     try { if (online && location.hash !== '#' + c) location.hash = c; } catch (e) {}
     loadTimer = setTimeout(() => { if (!pub) notice('방 정보를 아직 불러오지 못했어요. 연결이 느린 것 같아요.'); }, 10000);
@@ -412,6 +416,7 @@
         return;
       }
       if (here && !wasMember) { wasMember = true; armPresence(); }
+      ingestChat();
       render();
     }, () => {}));
     unsubs.push(net.watch(P('pub'), v => {
@@ -464,10 +469,16 @@
     $('roomView').hidden = !inRoom;
     $('roomChip').hidden = !inRoom;
     $('roomChipCode').textContent = code || '';
+    $('chatBtn').hidden = !inRoom || !online;
+    if (!inRoom) { $('chatPanel').hidden = true; chatOpen = false; }
     if (!inRoom) { document.title = baseTitle; return; }
     const v = $('roomView');
     const s = R();
     if (!s || !meta) { v.innerHTML = '<p class="hint">방을 불러오는 중…</p>'; return; }
+    if (hosting && H) {
+      const tk = (D.actor(H) || '') + '|' + H.status + '|' + (H.pile ? H.pile.length : 0) + '|' + (H.passStreak || 0) + '|' + (H.round || 0) + '|' + (H.tax ? H.tax.step : '');
+      if (tk !== turnKey) { turnKey = tk; turnSince = Date.now(); autoArm = false; }
+    }
     const pk = s.status + ':' + s.round + ':' + (s.tax ? s.tax.step : '');
     if (pk !== phaseKey) { phaseKey = pk; sel = {}; }
     document.title = (actorOf(s) === me ? '● 내 차례 — ' : '') + baseTitle;
@@ -543,10 +554,11 @@
     const act = actorOf(s);
     const pubAct = s.status === 'revolution' ? null : D.actor(s);
     let hostAuto = '';
-    if (amHost() && H) {
+    if (amHost() && H && Date.now() - turnSince >= 30000) {
       const real = D.actor(H);
       const rp = real && H.players.find(p => p.id === real);
-      if (rp && !rp.bot && real !== me) hostAuto = '<p><button class="ghost small" data-act="auto">' + (s.status === 'revolution' ? '고르는 사람이 자리를 비웠으면' : N(real) + '님 자리 비움?') + ' 대신 두기</button></p>';
+      const who = s.status === 'revolution' ? '고르는 사람' : N(real) + '님';
+      if (rp && !rp.bot && real !== me) hostAuto = '<p><button class="ghost small" data-act="auto">' + (autoArm ? '한 번 더 누르면 ' + who + ' 대신 둬요' : who + '이 30초 넘게 고민 중 · 대신 두기') + '</button></p>';
     }
 
     if (s.status === 'draw') {
@@ -610,10 +622,21 @@
     }
 
     const turnLine = pubAct === me ? '<b>내 차례</b>예요' : '<b>' + N(pubAct) + '</b>님 차례';
+    const pileHTML = (all, old) => {
+      const pile = all.slice(-7), n = pile.length, cw = Math.max(62, Math.min(104, innerWidth * 0.1)), step = Math.min(cw * 0.42, 220 / Math.max(1, n - 1));
+      return '<div class="pile' + (old ? ' old' : '') + '">' + pile.map((g, i) => {
+        const k = n - 1 - i;
+        const dx = Math.round((i - (n - 1) / 2) * step), dy = -k * 5, r = k === 0 ? 0 : ((i * 37) % 9) - 4;
+        return '<div class="pset" style="transform:translate(-50%,-50%) translate(' + dx + 'px,' + dy + 'px) rotate(' + r + 'deg);z-index:' + (i + 1) + (k ? ';filter:brightness(' + Math.max(0.8, 1 - k * 0.04).toFixed(2) + ')' : '') + '">' + g.cards.map(c => cardHTML(c)).join('') + '</div>';
+      }).join('') + '</div>';
+    };
+    const playedLine = s.played ? '<p class="note">이번 판에 나온 카드 ' + s.played + '장</p>' : '';
     if (!s.trick) {
-      return '<div><p class="who">' + turnLine + '</p><h3>' + (pubAct === me ? '새로 시작하세요 — 같은 숫자를 원하는 만큼' : N(pubAct) + '님이 새로 시작해요') + '</h3>' + hostAuto + '</div>';
+      const prev = s.pile && s.pile.length ? pileHTML(s.pile, true) + '<p class="note">지난 더미 · 모두 패스해서 정리됐어요</p>' : '';
+      return '<div><p class="who">' + turnLine + '</p><h3>' + (pubAct === me ? '새로 시작하세요 — 같은 숫자를 원하는 만큼' : N(pubAct) + '님이 새로 시작해요') + '</h3>' + prev + hostAuto + '</div>';
     }
-    return '<div><p class="who"><b>' + N(s.trick.by) + '</b>님이 냄 · ' + turnLine + '</p><div class="trick">' + s.trick.cards.map(r => cardHTML(r)).join('') + '</div>' +
+    const shown = s.pile && s.pile.length ? pileHTML(s.pile) : '<div class="trick">' + s.trick.cards.map(r => cardHTML(r)).join('') + '</div>';
+    return '<div><p class="who"><b>' + N(s.trick.by) + '</b>님이 냄 · ' + turnLine + '</p>' + shown + playedLine +
       (s.trick.rank === 1 ? '<p>1(달무티)은 아무도 이길 수 없어요 — 모두 패스하면 새로 시작해요</p>' : '<p>다음은 <b>' + s.trick.count + '장</b>, <b>' + s.trick.rank + '보다 작은 숫자</b></p>') + hostAuto + '</div>';
   }
 
@@ -775,10 +798,19 @@
       });
     }
     if (a === 'auto') {
+      if (!autoArm) {
+        autoArm = true;
+        render();
+        setTimeout(() => { autoArm = false; render(); }, 4000);
+        return;
+      }
+      autoArm = false;
       return hostApply(st => {
         const who = D.actor(st);
         if (!who) return null;
-        return D.apply(st, D.botAction(st, who));
+        const n = D.apply(st, D.botAction(st, who));
+        n.log = (n.log || []).concat([{ t: Date.now(), m: '(방장이 ' + D.nameOf(st, who) + '님 대신 두었어요)' }]).slice(-40);
+        return n;
       });
     }
     if (a === 'deal') return hostApply(st => st.status === 'drawn' ? D.apply(st, { type: 'deal' }) : null);
@@ -787,6 +819,64 @@
     if (a === 'play') return act({ type: 'play', cards: selCards() });
     if (a === 'give') return act({ type: 'tax', cards: selCards() });
   }
+
+  // ---------- 채팅: 각자 자기 자리(members/<uid>/say)에 마지막 말을 남기고, 다들 그걸 모아 보여 준다 ----------
+  function ingestChat() {
+    const added = [];
+    members.forEach(m => {
+      const sy = m.say;
+      if (!sy || typeof sy.t !== 'number' || typeof sy.text !== 'string') return;
+      const key = m.id + ':' + sy.t;
+      if (chatSeen[key]) return;
+      chatSeen[key] = 1;
+      added.push({ id: m.id, name: m.name, text: sy.text.slice(0, 120), t: sy.t });
+    });
+    if (!added.length) { chatPrimed = true; return; }
+    chatLog = chatLog.concat(added).sort((x, y) => x.t - y.t).slice(-100);
+    const fresh = chatPrimed ? added.filter(x => x.id !== me && Date.now() - x.t < 60000) : [];
+    chatPrimed = true;
+    if (fresh.length && !chatOpen) {
+      unread += fresh.length;
+      const f = fresh[fresh.length - 1];
+      const b = $('bubble');
+      b.textContent = f.name + ': ' + f.text;
+      b.hidden = false;
+      clearTimeout(ingestChat.h);
+      ingestChat.h = setTimeout(() => { b.hidden = true; }, 4000);
+    }
+    renderChat();
+  }
+  function renderChat() {
+    $('chatN').hidden = !unread;
+    $('chatN').textContent = unread > 9 ? '9+' : String(unread);
+    const ul = $('chatList');
+    if (!chatLog.length) { ul.innerHTML = '<p class="hint">아직 메시지가 없어요. 인사해 보세요!</p>'; return; }
+    ul.innerHTML = chatLog.map(c => '<div class="msg2' + (c.id === me ? ' mine2' : '') + '"><span class="who2">' + esc(c.name) + '</span>' + esc(c.text) + '</div>').join('');
+    if (chatOpen) ul.scrollTop = ul.scrollHeight;
+  }
+  function openChat(open) {
+    chatOpen = open;
+    $('chatPanel').hidden = !open;
+    $('bubble').hidden = true;
+    if (open) { unread = 0; renderChat(); $('chatList').scrollTop = $('chatList').scrollHeight; }
+    else renderChat();
+  }
+  async function sendChat(text) {
+    text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!text || !code || !net) return;
+    if (Date.now() - lastSend < 800) { toast('조금 천천히 보내 주세요'); return; }
+    lastSend = Date.now();
+    try { await net.update({ [P('members/' + me + '/say')]: { text, t: Date.now() } }); }
+    catch (e) { toast(errText(e)); }
+  }
+  $('chatQuick').innerHTML = QUICK.map(q => '<button type="button" data-q="' + esc(q) + '">' + esc(q) + '</button>').join('');
+  $('chatQuick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) sendChat(b.dataset.q); });
+  $('chatForm').addEventListener('submit', e => { e.preventDefault(); const v = $('chatIn').value; $('chatIn').value = ''; sendChat(v); });
+  $('chatBtn').addEventListener('click', () => openChat(!chatOpen));
+  $('chatClose').addEventListener('click', () => openChat(false));
+  $('bubble').addEventListener('click', () => openChat(true));
+  // 방장: 오래 기다리는 차례가 생기면 '대신 두기'를 보여 주려고 가끔 다시 그린다
+  setInterval(() => { if (hosting && H && code && Date.now() - turnSince >= 30000 && !document.querySelector('[data-act=auto]')) render(); }, 5000);
 
   // ---------- 장식용 부채꼴 카드 ----------
   $('fan').insertAdjacentHTML('beforeend', [0, 6, 4, 1, J].map((r, i) => {
@@ -816,7 +906,6 @@
     const s = R();
     if (!code || !s || e.target.tagName === 'INPUT') return;
     if (e.key === 'Enter' && mode(s) === 'play' && playCheck(s).ok && !pending) onAct('play');
-    if ((e.key === 'p' || e.key === 'P') && mode(s) === 'play' && s.trick && !pending) onAct('pass');
   });
   addEventListener('hashchange', () => {
     const h = location.hash.slice(1).toUpperCase();

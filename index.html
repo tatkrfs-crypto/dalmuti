@@ -47,6 +47,7 @@ input::placeholder{color:rgba(251,239,217,.5)}
     Dalmuti
   </button>
   <span class="chip" id="roomChip" hidden>방 <b id="roomChipCode"></b></span>
+  <button class="chip chatbtn" id="chatBtn" hidden>채팅 <b id="chatN" hidden></b></button>
   <span class="sp"></span>
 </header>
 <div class="notice" id="notice" hidden><p id="noticeText"></p></div>
@@ -144,7 +145,7 @@ input::placeholder{color:rgba(251,239,217,.5)}
 .log{font-size:14px;color:var(--mut);display:grid;gap:2px}
 .felt>div{width:100%}
 .dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(28px,1fr));gap:5px;width:100%;max-width:560px;margin:12px auto 4px}
-.dcard{position:relative;aspect-ratio:2/3;min-height:0;padding:0;border:0;border-radius:4px;background:#fff url(cards/back.webp?v=3) center/cover;box-shadow:0 0 0 1px rgba(0,0,0,.3);transition:transform .12s}
+.dcard{position:relative;aspect-ratio:2/3;min-height:0;padding:0;border:0;border-radius:4px;background:#fff url(cards/back.webp?v=4) center/cover;box-shadow:0 0 0 1px rgba(0,0,0,.3);transition:transform .12s}
 .dcard:not(:disabled):hover{transform:translateY(-4px)}
 .dcard:disabled{opacity:1;cursor:default}
 .dcard.taken{background:rgba(255,255,255,.12);box-shadow:none;display:grid;place-items:center}
@@ -173,9 +174,28 @@ input::placeholder{color:rgba(251,239,217,.5)}
 .card .cn{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);font-size:11px;font-weight:800;line-height:1.5;color:#2b1660;background:rgba(255,255,255,.93);border-radius:99px;padding:0 8px;white-space:nowrap;box-shadow:0 1px 4px rgba(20,8,40,.2)}
 .card .x{position:absolute;top:4%;right:5%;font-size:12px;font-weight:800;color:#fff;background:#5b2a9e;border-radius:99px;padding:1px 6px}
 .card .pk{position:absolute;bottom:17%;left:50%;transform:translateX(-50%);background:var(--gold);color:#2a1606;font-weight:900;font-size:14px;border-radius:99px;padding:0 9px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
-.r1{--art:url(cards/1.webp?v=3)}.r2{--art:url(cards/2.webp?v=3)}.r3{--art:url(cards/3.webp?v=3)}.r4{--art:url(cards/4.webp?v=3)}.r5{--art:url(cards/5.webp?v=3)}.r6{--art:url(cards/6.webp?v=3)}.r7{--art:url(cards/7.webp?v=3)}.r8{--art:url(cards/8.webp?v=3)}.r9{--art:url(cards/9.webp?v=3)}.r10{--art:url(cards/10.webp?v=3)}.r11{--art:url(cards/11.webp?v=3)}.r12{--art:url(cards/12.webp?v=3)}.r13{--art:url(cards/13.webp?v=3)}
-.cback{--art:url(cards/back.webp?v=3)}
-.mini{display:inline-block;width:13px;height:19px;border-radius:2px;background:#fff url(cards/back.webp?v=3) center/cover;vertical-align:-4px;margin-right:4px;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
+.r1{--art:url(cards/1.webp?v=4)}.r2{--art:url(cards/2.webp?v=4)}.r3{--art:url(cards/3.webp?v=4)}.r4{--art:url(cards/4.webp?v=4)}.r5{--art:url(cards/5.webp?v=4)}.r6{--art:url(cards/6.webp?v=4)}.r7{--art:url(cards/7.webp?v=4)}.r8{--art:url(cards/8.webp?v=4)}.r9{--art:url(cards/9.webp?v=4)}.r10{--art:url(cards/10.webp?v=4)}.r11{--art:url(cards/11.webp?v=4)}.r12{--art:url(cards/12.webp?v=4)}.r13{--art:url(cards/13.webp?v=4)}
+.cback{--art:url(cards/back.webp?v=4)}
+.mini{display:inline-block;width:13px;height:19px;border-radius:2px;background:#fff url(cards/back.webp?v=4) center/cover;vertical-align:-4px;margin-right:4px;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
+.pile{position:relative;height:clamp(130px,19vw,200px);width:100%;margin:6px 0 4px}
+.pset{position:absolute;left:50%;top:50%;display:flex}
+.pset .card{width:clamp(62px,10vw,104px);margin:0 -12px;box-shadow:0 8px 18px rgba(0,0,0,.45)}
+.pile.old{opacity:.5}
+.note{font-size:13px;color:var(--mut)}
+.chatbtn{border:0;cursor:pointer;min-height:32px;display:inline-flex;gap:6px;align-items:center;color:var(--txt)}
+.chatbtn b{background:var(--bad);color:#fff;border-radius:99px;padding:0 6px;font-size:12px;font-family:inherit}
+.chat{position:fixed;right:12px;top:64px;bottom:12px;width:min(340px,calc(100% - 24px));background:#1d0710;border:1px solid rgba(232,181,63,.35);border-radius:16px;display:flex;flex-direction:column;z-index:8;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+@media(max-width:600px){.chat{left:8px;right:8px;width:auto;top:auto;height:62vh;bottom:8px}}
+.chathead{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.1)}
+.chatlist{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.msg2{max-width:85%;align-self:flex-start;background:rgba(255,255,255,.08);border-radius:12px;padding:6px 10px;font-size:15px;overflow-wrap:anywhere}
+.msg2 .who2{display:block;font-size:12px;color:var(--mut);font-weight:700}
+.msg2.mine2{align-self:flex-end;background:rgba(232,181,63,.22)}
+.quick{display:flex;gap:6px;flex-wrap:wrap;padding:6px 12px}
+.quick button{min-height:34px;padding:0 10px;font-size:13px}
+.chatform{display:flex;gap:6px;padding:8px 12px 12px;border-top:1px solid rgba(255,255,255,.1)}
+.chatform button{white-space:nowrap;flex:none}
+.bubble{position:fixed;top:64px;right:12px;max-width:min(320px,calc(100% - 24px));background:var(--ivory);color:var(--ink);font-weight:600;border-radius:12px;padding:8px 12px;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:7;cursor:pointer}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ivory);color:var(--ink);font-weight:700;border-radius:12px;padding:10px 16px;box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:9;max-width:calc(100% - 32px)}
 </style>
 
@@ -202,11 +222,18 @@ input::placeholder{color:rgba(251,239,217,.5)}
   </details>
 </section>
 
+<aside class="chat" id="chatPanel" hidden aria-label="채팅">
+  <div class="chathead"><b>채팅</b><button class="ghost small" id="chatClose">닫기</button></div>
+  <div class="chatlist" id="chatList"></div>
+  <div class="quick" id="chatQuick"></div>
+  <form class="chatform" id="chatForm"><input id="chatIn" maxlength="120" placeholder="메시지 입력" autocomplete="off" aria-label="메시지"><button class="go small">보내기</button></form>
+</aside>
+<div class="bubble" id="bubble" role="status" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="firebase-config.js?v=3"></script>
-<script src="net.js?v=3"></script>
-<script src="logic.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="firebase-config.js?v=4"></script>
+<script src="net.js?v=4"></script>
+<script src="logic.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
