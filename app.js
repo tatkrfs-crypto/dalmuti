@@ -40,7 +40,7 @@
   }
   function tier(r) { return r === J ? 'tj' : r <= 3 ? 't1' : r <= 6 ? 't2' : r <= 9 ? 't3' : 't4'; }
   function cardHTML(r, extra) {
-    return '<div class="card ' + tier(r) + '"' + (extra || '') + '><span class="n">' + (r === J ? '광대' : r) + '</span><span class="cn">' + D.NAMES[r] + '</span></div>';
+    return '<div class="card r' + r + '"' + (extra || '') + '><span class="n">' + (r === J ? '★' : r) + '</span><span class="cn">' + D.NAMES[r] + '</span></div>';
   }
   function errText(e) {
     const m = String((e && (e.code || e.message)) || e || '');
@@ -306,7 +306,8 @@
 
   // ---------- 방 만들기 / 들어가기 / 나가기 ----------
   async function createRoom() {
-    if (!needName() || !net) return;
+    if (!net) { toast('아직 서버에 연결하는 중이에요. 잠시 뒤 다시 눌러 주세요'); return; }
+    if (!needName()) return;
     $('createBtn').disabled = true;
     try {
       let c = null;
@@ -341,7 +342,8 @@
   async function join(c) {
     c = String(c || '').trim().toUpperCase();
     if (!/^[A-Z]{4}$/.test(c)) { toast('방 코드는 영어 4글자예요'); return; }
-    if (!needName() || !net) return;
+    if (!net) { pendingCode = c; toast('서버에 연결되면 바로 들어갈게요'); return; }
+    if (!needName()) return;
     try {
       const m = await net.get('rooms/' + c + '/meta');
       if (!m) { toast(c + ' 방을 찾을 수 없어요'); return; }
@@ -510,7 +512,7 @@
       const showRole = s.status === 'end' ? '' : '<span class="role ' + r.key + '">' + r.label + '</span>';
       const off = !p.bot && mem && mem.online === false ? ' · 연결 끊김' : '';
       return '<li class="' + cls + '">' + showRole + '<span class="nm">' + esc(p.name) + '</span>' +
-        '<span class="ln"><span>' + (p.bot ? '봇 · ' : '') + '카드 ' + cnt + '장' + off + '</span><span class="st">' + st + '</span></span></li>';
+        '<span class="ln"><span><i class="mini"></i>' + (p.bot ? '봇 · ' : '') + cnt + '장' + off + '</span><span class="st">' + st + '</span></span></li>';
     }).join('') + '</ul>';
   }
 
@@ -616,8 +618,8 @@
       if (m === 'play' && t && r !== J) dim = !(r < t.rank && c[r] + jest >= t.count);
       if (m === 'play' && t && r === J) dim = !Object.keys(c).some(x => +x !== J && +x < t.rank && c[x] + jest >= t.count);
       const cls = (sel[r] ? ' on' : '') + (dim ? ' dim' : '');
-      return '<button class="card ' + tier(r) + cls + '" data-r="' + r + '"' + (m ? '' : ' disabled') + ' aria-label="' + D.NAMES[r] + ' ' + (r === J ? '' : r) + ' ' + c[r] + '장">' +
-        '<span class="n">' + (r === J ? '광대' : r) + '</span><span class="cn">' + D.NAMES[r] + '</span><span class="x">×' + c[r] + '</span>' +
+      return '<button class="card r' + r + cls + '" data-r="' + r + '"' + (m ? '' : ' disabled') + ' aria-label="' + D.NAMES[r] + ' ' + (r === J ? '' : r) + ' ' + c[r] + '장">' +
+        '<span class="n">' + (r === J ? '★' : r) + '</span><span class="cn">' + D.NAMES[r] + '</span><span class="x">×' + c[r] + '</span>' +
         (sel[r] ? '<span class="pk">' + sel[r] + '</span>' : '') + '</button>';
     }).join('');
     const wait = pending ? ' disabled' : '';
@@ -737,7 +739,10 @@
   }
 
   // ---------- 장식용 부채꼴 카드 ----------
-  $('fan').insertAdjacentHTML('beforeend', [12, 7, 3, 1, J].map((r, i) => cardHTML(r, ' style="transform:rotate(' + (i * 12 - 24) + 'deg) translateY(' + Math.abs(i - 2) * 8 + 'px)"')).join(''));
+  $('fan').insertAdjacentHTML('beforeend', [0, 6, 4, 1, J].map((r, i) => {
+    const st = ' style="transform:rotate(' + (i * 12 - 24) + 'deg) translateY(' + Math.abs(i - 2) * 8 + 'px)"';
+    return r ? cardHTML(r, st) : '<div class="card cback"' + st + '></div>';
+  }).join(''));
 
   // ---------- 이벤트 ----------
   $('nameIn').value = myName;

@@ -134,7 +134,7 @@ input::placeholder{color:rgba(251,239,217,.5)}
 .felt h3{font:700 22px/1.3 var(--disp);margin:0 0 8px}
 .felt p{margin:0 0 10px;color:var(--mut)}
 .trick{display:flex;justify-content:center;flex-wrap:wrap;gap:0;margin:8px 0 10px}
-.trick .card{width:clamp(70px,11vw,104px);margin:0 -10px;box-shadow:0 10px 22px rgba(0,0,0,.4)}
+.trick .card{width:clamp(76px,12vw,120px);margin:0 -12px;box-shadow:0 10px 22px rgba(0,0,0,.4)}
 .who{font-size:15px;color:var(--mut)}
 .who b{color:var(--txt)}
 .res{list-style:none;margin:0 auto 12px;padding:0;display:grid;gap:6px;max-width:420px;text-align:left}
@@ -154,18 +154,17 @@ input::placeholder{color:rgba(251,239,217,.5)}
 .step button{min-width:44px;padding:0;font-size:20px}
 .hand{display:flex;gap:8px;overflow-x:auto;padding:18px 2px 8px;scroll-snap-type:x proximity}
 .hand .card:disabled{opacity:1;cursor:default}
-.hand .card{flex:none;width:clamp(68px,9vw,92px);scroll-snap-align:start;transition:transform .15s}
+.hand .card{flex:none;width:clamp(70px,9vw,96px);scroll-snap-align:start;transition:transform .15s}
 .hand .card.on{transform:translateY(-12px);box-shadow:0 0 0 3px var(--gold),0 12px 20px rgba(0,0,0,.4)}
 .hand .card.dim{filter:brightness(.62)}
-.card{position:relative;display:grid;place-items:center;aspect-ratio:5/7;padding:0;border-radius:10px;background:var(--ivory);color:var(--ink);border:0;overflow:hidden;min-height:0}
-.card::before{content:"";position:absolute;inset:0 0 auto;height:22%;background:var(--tc)}
-.card .n{position:relative;font:900 clamp(28px,4.4vw,42px)/1 var(--num);margin-top:14%}
-.card .cn{position:relative;font-size:12px;font-weight:700;color:#6b4a38;margin-top:-18%}
-.card .x{position:absolute;top:4px;right:6px;font-size:12px;font-weight:800;color:#fff}
-.card .pk{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);background:var(--gold);color:#2a1606;font-weight:900;font-size:13px;border-radius:99px;padding:0 8px}
-.t1{--tc:#c8901d}.t2{--tc:#a3263a}.t3{--tc:#2c5a8c}.t4{--tc:#7b5532}
-.tj{--tc:repeating-linear-gradient(45deg,#d33f3f 0 10px,#e8b53f 10px 20px)}
-.tj .n{font-family:var(--disp);font-size:clamp(20px,3vw,28px)}
+.card{position:relative;display:block;aspect-ratio:2/3;padding:0;border-radius:9px;background:#fff var(--art,none) center/cover no-repeat;color:#2b1660;border:0;overflow:hidden;min-height:0;box-shadow:0 0 0 1px rgba(20,8,40,.18)}
+.card .n{position:absolute;top:4%;left:6%;font:900 clamp(17px,2.6vw,26px)/1 var(--num);color:#2b1660;background:rgba(255,255,255,.93);border-radius:7px;padding:4px 5px 2px;min-width:1.5em;text-align:center;box-shadow:0 1px 4px rgba(20,8,40,.25)}
+.card .cn{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);font-size:11px;font-weight:800;line-height:1.5;color:#2b1660;background:rgba(255,255,255,.93);border-radius:99px;padding:0 8px;white-space:nowrap;box-shadow:0 1px 4px rgba(20,8,40,.2)}
+.card .x{position:absolute;top:4%;right:5%;font-size:12px;font-weight:800;color:#fff;background:#5b2a9e;border-radius:99px;padding:1px 6px}
+.card .pk{position:absolute;bottom:17%;left:50%;transform:translateX(-50%);background:var(--gold);color:#2a1606;font-weight:900;font-size:14px;border-radius:99px;padding:0 9px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.r1{--art:url(cards/1.webp)}.r2{--art:url(cards/2.webp)}.r3{--art:url(cards/3.webp)}.r4{--art:url(cards/4.webp)}.r5{--art:url(cards/5.webp)}.r6{--art:url(cards/6.webp)}.r7{--art:url(cards/7.webp)}.r8{--art:url(cards/8.webp)}.r9{--art:url(cards/9.webp)}.r10{--art:url(cards/10.webp)}.r11{--art:url(cards/11.webp)}.r12{--art:url(cards/12.webp)}.r13{--art:url(cards/13.webp)}
+.cback{--art:url(cards/back.webp)}
+.mini{display:inline-block;width:13px;height:19px;border-radius:2px;background:#fff url(cards/back.webp) center/cover;vertical-align:-4px;margin-right:4px;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ivory);color:var(--ink);font-weight:700;border-radius:12px;padding:10px 16px;box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:9;max-width:calc(100% - 32px)}
 </style>
 
