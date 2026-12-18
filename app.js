@@ -76,6 +76,7 @@
     delete s.seqs;
     if (s.tax) s.tax = { step: s.tax.step, from: s.tax.from, to: s.tax.to, n: s.tax.n };
     if (s.revo) s.revo = { kind: s.revo.kind || null };
+    if (s.draw) s.draw = { size: S.draw.deck.length, picks: S.draw.picks, hist: S.draw.hist, last: S.draw.last, pending: S.draw.pending, rno: S.draw.rno };
     return s;
   }
   function privateOf(S, id) {
@@ -133,8 +134,9 @@
   }
   // 다른 사람의 요청 처리
   function cleanAction(a, uid) {
-    if (!a || !['play', 'pass', 'tax', 'revo'].includes(a.type)) throw new Error('알 수 없는 동작');
+    if (!a || !['play', 'pass', 'tax', 'revo', 'pick'].includes(a.type)) throw new Error('알 수 없는 동작');
     const out = { type: a.type, id: uid };
+    if (a.type === 'pick') out.idx = Number(a.idx);
     if (a.type === 'play' || a.type === 'tax') {
       if (!Array.isArray(a.cards) || a.cards.length > 30) throw new Error('카드가 이상해요');
       out.cards = a.cards.map(Number).filter(x => Number.isInteger(x) && x >= 1 && x <= 13);
@@ -204,6 +206,24 @@
   }
   function driveBots() {
     if (!hosting || !H) return;
+    if (H.status === 'draw' && H.draw) {
+      const bot = H.draw.pending.find(id => !(id in H.draw.picks) && (H.players.find(p => p.id === id) || {}).bot);
+      if (!bot) return;
+      const k = H.rv + ':pick:' + bot;
+      if (botKey === k) return;
+      botKey = k;
+      clearTimeout(botTimer);
+      botTimer = setTimeout(() => hostApply(s => (s.status === 'draw' && s.draw.pending.includes(bot) && !(bot in s.draw.picks)) ? D.apply(s, D.botAction(s, bot)) : null, true), 500 + Math.random() * 700);
+      return;
+    }
+    if (H.status === 'drawn') {
+      const k = H.rv + ':deal';
+      if (botKey === k) return;
+      botKey = k;
+      clearTimeout(botTimer);
+      botTimer = setTimeout(() => hostApply(s => s.status === 'drawn' ? D.apply(s, { type: 'deal' }) : null, true), 5000);
+      return;
+    }
     const who = D.actor(H);
     const p = who && (H.players || []).find(x => x.id === who);
     if (!p || !p.bot) return;
@@ -503,16 +523,18 @@
       const cnt = (s.counts && s.counts[p.id]) || 0;
       const mem = members.find(m => m.id === p.id);
       let st = '';
-      if (s.status === 'end') st = ((s.result || []).indexOf(p.id) + 1) + '등';
+      if (s.status === 'draw') st = !s.draw.pending.includes(p.id) ? '확정' : (p.id in s.draw.picks ? '뽑음' : '고르는 중');
+      else if (s.status === 'drawn') st = (s.draw.last[p.id] === J ? '광대' : s.draw.last[p.id]) + '';
+      else if (s.status === 'end') st = ((s.result || []).indexOf(p.id) + 1) + '등';
       else if (done >= 0) st = (done + 1) + '등';
       else if (act === p.id || (s.status !== 'revolution' && D.actor(s) === p.id)) st = s.status === 'play' ? '차례' : '고르는 중';
       else if ((s.passed || []).includes(p.id)) st = '패스';
       const turn = s.status !== 'revolution' && D.actor(s) === p.id;
       const cls = ['seat', p.id === me ? 'me' : '', turn ? 'turn' : '', done >= 0 ? 'done' : ''].join(' ');
-      const showRole = s.status === 'end' ? '' : '<span class="role ' + r.key + '">' + r.label + '</span>';
+      const showRole = s.status === 'end' || s.status === 'draw' ? '' : '<span class="role ' + r.key + '">' + r.label + '</span>';
       const off = !p.bot && mem && mem.online === false ? ' · 연결 끊김' : '';
       return '<li class="' + cls + '">' + showRole + '<span class="nm">' + esc(p.name) + '</span>' +
-        '<span class="ln"><span><i class="mini"></i>' + (p.bot ? '봇 · ' : '') + cnt + '장' + off + '</span><span class="st">' + st + '</span></span></li>';
+        '<span class="ln"><span>' + (s.status === 'draw' || s.status === 'drawn' ? (p.bot ? '봇' : '') + off.replace(' · ', p.bot ? ' · ' : '') : '<i class="mini"></i>' + (p.bot ? '봇 · ' : '') + cnt + '장' + off) + '</span><span class="st">' + st + '</span></span></li>';
     }).join('') + '</ul>';
   }
 
@@ -525,6 +547,30 @@
       const real = D.actor(H);
       const rp = real && H.players.find(p => p.id === real);
       if (rp && !rp.bot && real !== me) hostAuto = '<p><button class="ghost small" data-act="auto">' + (s.status === 'revolution' ? '고르는 사람이 자리를 비웠으면' : N(real) + '님 자리 비움?') + ' 대신 두기</button></p>';
+    }
+
+    if (s.status === 'draw') {
+      const d = s.draw;
+      const mineP = d.pending.includes(me), picked = me in d.picks;
+      const takenBy = {};
+      Object.keys(d.picks).forEach(id => { takenBy[d.picks[id]] = id; });
+      const can = mineP && !picked && !pending;
+      const cells = [];
+      for (let i = 0; i < d.size; i++) {
+        const who = takenBy[i];
+        if (who) cells.push('<div class="dcard taken' + (who === me ? ' mine' : '') + '"><span>' + esc(D.nameOf(s, who).slice(0, 2)) + '</span></div>');
+        else cells.push('<button class="dcard" data-pick="' + i + '"' + (can ? '' : ' disabled') + ' aria-label="카드 ' + (i + 1) + '번"></button>');
+      }
+      const head = d.rno > 1 ? '같은 숫자가 나왔어요! ' + d.pending.map(N).join(', ') + '님 다시 뽑기' : '카드를 한 장씩 뽑아 첫 신분을 정해요';
+      const line = mineP ? (picked ? '다른 사람이 다 뽑으면 한꺼번에 공개돼요' : '<b>마음에 드는 카드를 한 장 고르세요</b>') : '다른 사람이 뽑는 중이에요';
+      return '<div><h3>' + head + '</h3><p>숫자가 작을수록 높은 신분이에요 · 광대는 13</p><p class="who">' + line + '</p><div class="dgrid">' + cells.join('') + '</div></div>';
+    }
+
+    if (s.status === 'drawn') {
+      const n = s.players.length;
+      const list = s.players.map((p, i) => '<li><span class="pos">' + (i + 1) + '</span>' + cardHTML(s.draw.last[p.id], ' style="width:34px;flex:none"') + '<span>' + N(p.id) + ' <span class="role ' + D.role(i, n).key + '">' + D.role(i, n).label + '</span></span></li>').join('');
+      return '<div><h3>뽑기 결과</h3><ol class="res drawres">' + list + '</ol>' +
+        (amHost() ? '<div class="row" style="justify-content:center"><button class="go" data-act="deal">카드 나누기</button></div><p>5초 뒤 자동으로 카드를 나눠요</p>' : '<p>곧 카드를 나눠요</p>') + '</div>';
     }
 
     if (s.status === 'revolution') {
@@ -605,6 +651,9 @@
     const isPlayer = s.players.some(p => p.id === me);
     if (!isPlayer) {
       return '<div class="mine"><div class="act"><span class="msg">관전 중이에요. 이번 판이 끝나면 다음 판부터 함께 해요.</span>' + leaveBtn(s) + '</div></div>';
+    }
+    if (s.status === 'draw' || s.status === 'drawn') {
+      return '<div class="mine static"><div class="act"><span class="msg">' + (s.status === 'draw' ? '카드 뽑기 중이에요' : '곧 카드가 나눠져요') + '</span></div><div class="row" style="justify-content:flex-end">' + hostTakeoverBtn() + leaveBtn(s) + '</div></div>';
     }
     cleanSel();
     const hand = myHand();
@@ -732,6 +781,7 @@
         return D.apply(st, D.botAction(st, who));
       });
     }
+    if (a === 'deal') return hostApply(st => st.status === 'drawn' ? D.apply(st, { type: 'deal' }) : null);
     if (a === 'revo-yes' || a === 'revo-no') return act({ type: 'revo', declare: a === 'revo-yes' });
     if (a === 'pass') { sel = {}; return act({ type: 'pass' }); }
     if (a === 'play') return act({ type: 'play', cards: selCards() });
@@ -755,6 +805,7 @@
   $('roomView').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
+    if (b.dataset.pick) { if (!pending) act({ type: 'pick', idx: +b.dataset.pick }); return; }
     if (b.dataset.r) return tapCard(+b.dataset.r);
     if (b.dataset.step) return stepSel(+b.dataset.step);
     if (b.dataset.act) return onAct(b.dataset.act);

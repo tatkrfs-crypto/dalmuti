@@ -140,21 +140,58 @@
     s.turn = null;
   }
 
-  function startRound(s, members, rnd) {
+  function membersCheck(s, members) {
     if (!['lobby', 'end'].includes(s.status)) throw new Error('지금은 새 판을 시작할 수 없어요');
     if (members.length < 3) throw new Error('3명 이상 모여야 시작할 수 있어요');
     if (members.length > 8) throw new Error('최대 8명까지 할 수 있어요');
-    let order;
-    const ids = members.map(m => m.id);
-    if (s.round > 0 && s.result && s.result.length) {
-      order = s.result.filter(id => ids.includes(id));
-      for (const id of ids) if (!order.includes(id)) order.push(id);
-    } else {
-      order = shuffle(ids, rnd);
+  }
+
+  // 첫 판: 각자 카드를 한 장씩 뽑아 신분을 정한다 (작은 숫자가 높은 신분, 광대는 13, 같으면 그 사람들끼리 다시 뽑기)
+  function beginDraw(s, members, rnd) {
+    s.players = members.map(m => ({ id: m.id, name: m.name, bot: !!m.bot }));
+    s.scores = s.scores || {};
+    s.players.forEach(p => { if (s.scores[p.id] == null) s.scores[p.id] = 0; });
+    s.hands = {};
+    s.trick = null; s.lastBy = null; s.passStreak = 0; s.passed = []; s.finished = []; s.tax = null; s.revo = null; s.turn = null;
+    s.status = 'draw';
+    s.draw = { deck: shuffle(deck(), rnd), picks: {}, hist: {}, last: {}, pending: s.players.map(p => p.id), rno: 1 };
+    log(s, '— 첫 판 신분 정하기: 카드를 한 장씩 뽑아요 —');
+  }
+
+  function resolveDraw(s, rnd) {
+    const d = s.draw;
+    d.pending.forEach(id => {
+      const v = d.deck[d.picks[id]];
+      d.last[id] = v;
+      d.hist[id] = (d.hist[id] || []).concat([v]);
+    });
+    log(s, d.pending.map(id => nameOf(s, id) + ' ' + (d.last[id] === JESTER ? '광대(13)' : d.last[id])).join(', '));
+    const groups = {};
+    s.players.forEach(p => { const k = JSON.stringify(d.hist[p.id] || []); (groups[k] = groups[k] || []).push(p.id); });
+    const tied = [].concat(...Object.values(groups).filter(g => g.length > 1));
+    if (tied.length) {
+      d.deck = shuffle(deck(), rnd);
+      d.picks = {};
+      d.pending = s.players.map(p => p.id).filter(id => tied.includes(id));
+      d.rno += 1;
+      log(s, '같은 숫자! ' + d.pending.map(id => nameOf(s, id)).join(', ') + '님은 한 번 더 뽑아요');
+      return;
     }
-    const byId = {};
-    members.forEach(m => { byId[m.id] = m; });
-    s.players = order.map(id => ({ id, name: byId[id].name, bot: !!byId[id].bot }));
+    const cmp = (a, b) => {
+      const x = d.hist[a.id], y = d.hist[b.id];
+      for (let i = 0; i < Math.max(x.length, y.length); i++) {
+        if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+      }
+      return 0;
+    };
+    s.players.sort(cmp);
+    d.pending = [];
+    d.picks = {};
+    s.status = 'drawn';
+    log(s, '대달무티는 ' + nameOf(s, s.players[0].id) + '님, 대노예는 ' + nameOf(s, s.players[s.players.length - 1].id) + '님!');
+  }
+
+  function dealRound(s, rnd) {
     const n = s.players.length;
     const d = shuffle(deck(), rnd);
     s.hands = {};
@@ -165,8 +202,8 @@
     s.scores = s.scores || {};
     s.players.forEach(p => { if (s.scores[p.id] == null) s.scores[p.id] = 0; });
     s.trick = null; s.lastBy = null; s.passStreak = 0; s.passed = []; s.finished = []; s.tax = null; s.revo = null; s.turn = null;
+    s.draw = null;
     log(s, '— ' + s.round + '판 시작 —');
-    if (s.round === 1 || !s.result || !s.result.length) log(s, '카드를 뽑아 첫 신분을 정했어요');
     const holder = s.players.find(p => s.hands[p.id].filter(c => c === JESTER).length === 2);
     if (holder) {
       s.status = 'revolution';
@@ -175,6 +212,18 @@
     } else {
       beginTax(s);
     }
+  }
+
+  function startRound(s, members, rnd) {
+    membersCheck(s, members);
+    if (!(s.round > 0 && s.result && s.result.length)) { beginDraw(s, members, rnd); return; }
+    const ids = members.map(m => m.id);
+    const order = s.result.filter(id => ids.includes(id));
+    for (const id of ids) if (!order.includes(id)) order.push(id);
+    const byId = {};
+    members.forEach(m => { byId[m.id] = m; });
+    s.players = order.map(id => ({ id, name: byId[id].name, bot: !!byId[id].bot }));
+    dealRound(s, rnd);
   }
 
   function endRound(s) {
@@ -195,6 +244,23 @@
     switch (a.type) {
       case 'start':
         startRound(s, a.members, rnd);
+        return s;
+
+      case 'pick': {
+        check(s.status === 'draw' && s.draw, '지금은 카드를 뽑을 때가 아니에요');
+        const d = s.draw;
+        check(d.pending.includes(a.id), '이번에는 뽑을 차례가 아니에요');
+        check(!(a.id in d.picks), '이미 한 장 뽑았어요');
+        check(Number.isInteger(a.idx) && a.idx >= 0 && a.idx < d.deck.length, '없는 카드예요');
+        check(!Object.values(d.picks).includes(a.idx), '이미 누가 뽑은 카드예요. 다른 카드를 골라 주세요');
+        d.picks[a.id] = a.idx;
+        if (d.pending.every(id => id in d.picks)) resolveDraw(s, rnd);
+        return s;
+      }
+
+      case 'deal':
+        check(s.status === 'drawn', '아직 카드를 나눌 수 없어요');
+        dealRound(s, rnd);
         return s;
 
       case 'revo': {
@@ -294,6 +360,12 @@
     const n = s.players.length;
     const idx = s.players.findIndex(p => p.id === id);
 
+    if (s.status === 'draw') {
+      const taken = Object.values(s.draw.picks);
+      const free = [];
+      for (let i = 0; i < s.draw.deck.length; i++) if (!taken.includes(i)) free.push(i);
+      return { type: 'pick', id, idx: free[Math.floor(rnd() * free.length)] };
+    }
     if (s.status === 'revolution') {
       return { type: 'revo', id, declare: idx === n - 1 || idx >= n / 2 };
     }

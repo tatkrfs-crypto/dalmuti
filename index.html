@@ -142,10 +142,21 @@ input::placeholder{color:rgba(251,239,217,.5)}
 .res .pos{font:900 18px/1 var(--num);color:var(--gold);width:2ch}
 .res .pt{margin-left:auto;font-size:14px;color:var(--mut)}
 .log{font-size:14px;color:var(--mut);display:grid;gap:2px}
+.felt>div{width:100%}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(28px,1fr));gap:5px;width:100%;max-width:560px;margin:12px auto 4px}
+.dcard{position:relative;aspect-ratio:2/3;min-height:0;padding:0;border:0;border-radius:4px;background:#fff url(cards/back.webp?v=3) center/cover;box-shadow:0 0 0 1px rgba(0,0,0,.3);transition:transform .12s}
+.dcard:not(:disabled):hover{transform:translateY(-4px)}
+.dcard:disabled{opacity:1;cursor:default}
+.dcard.taken{background:rgba(255,255,255,.12);box-shadow:none;display:grid;place-items:center}
+.dcard.taken span{font-size:10px;font-weight:800;color:var(--mut)}
+.dcard.mine{background:var(--gold)}.dcard.mine span{color:#2a1606}
+.drawres li{gap:12px}
+.drawres .card .cn{display:none}.drawres .card .n{font-size:13px;padding:2px 3px 1px;min-width:0}
 .log div:last-child{color:var(--txt)}
 </style>
 
 <style>
+.mine.static{position:static;background:none}
 .mine{position:sticky;bottom:0;background:linear-gradient(transparent,var(--deep) 18%);padding:18px 0 calc(10px + env(safe-area-inset-bottom))}
 .act{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
 .act .msg{flex:1 1 200px;font-size:15px}
@@ -162,9 +173,9 @@ input::placeholder{color:rgba(251,239,217,.5)}
 .card .cn{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);font-size:11px;font-weight:800;line-height:1.5;color:#2b1660;background:rgba(255,255,255,.93);border-radius:99px;padding:0 8px;white-space:nowrap;box-shadow:0 1px 4px rgba(20,8,40,.2)}
 .card .x{position:absolute;top:4%;right:5%;font-size:12px;font-weight:800;color:#fff;background:#5b2a9e;border-radius:99px;padding:1px 6px}
 .card .pk{position:absolute;bottom:17%;left:50%;transform:translateX(-50%);background:var(--gold);color:#2a1606;font-weight:900;font-size:14px;border-radius:99px;padding:0 9px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
-.r1{--art:url(cards/1.webp?v=2)}.r2{--art:url(cards/2.webp?v=2)}.r3{--art:url(cards/3.webp?v=2)}.r4{--art:url(cards/4.webp?v=2)}.r5{--art:url(cards/5.webp?v=2)}.r6{--art:url(cards/6.webp?v=2)}.r7{--art:url(cards/7.webp?v=2)}.r8{--art:url(cards/8.webp?v=2)}.r9{--art:url(cards/9.webp?v=2)}.r10{--art:url(cards/10.webp?v=2)}.r11{--art:url(cards/11.webp?v=2)}.r12{--art:url(cards/12.webp?v=2)}.r13{--art:url(cards/13.webp?v=2)}
-.cback{--art:url(cards/back.webp?v=2)}
-.mini{display:inline-block;width:13px;height:19px;border-radius:2px;background:#fff url(cards/back.webp?v=2) center/cover;vertical-align:-4px;margin-right:4px;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
+.r1{--art:url(cards/1.webp?v=3)}.r2{--art:url(cards/2.webp?v=3)}.r3{--art:url(cards/3.webp?v=3)}.r4{--art:url(cards/4.webp?v=3)}.r5{--art:url(cards/5.webp?v=3)}.r6{--art:url(cards/6.webp?v=3)}.r7{--art:url(cards/7.webp?v=3)}.r8{--art:url(cards/8.webp?v=3)}.r9{--art:url(cards/9.webp?v=3)}.r10{--art:url(cards/10.webp?v=3)}.r11{--art:url(cards/11.webp?v=3)}.r12{--art:url(cards/12.webp?v=3)}.r13{--art:url(cards/13.webp?v=3)}
+.cback{--art:url(cards/back.webp?v=3)}
+.mini{display:inline-block;width:13px;height:19px;border-radius:2px;background:#fff url(cards/back.webp?v=3) center/cover;vertical-align:-4px;margin-right:4px;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ivory);color:var(--ink);font-weight:700;border-radius:12px;padding:10px 16px;box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:9;max-width:calc(100% - 32px)}
 </style>
 
@@ -183,7 +194,7 @@ input::placeholder{color:rgba(251,239,217,.5)}
       <li><b>내기</b> — 선은 같은 숫자 카드를 원하는 장수만큼 내요. 다음 사람은 <b>같은 장수</b>로 <b>더 작은 숫자</b>를 내거나 패스해요. 패스해도 다시 차례가 오면 낼 수 있어요.</li>
       <li><b>새 선</b> — 나머지가 모두 패스하면 마지막에 낸 사람이 새로 시작해요. 그 사람이 이미 손을 다 털었으면 다음 사람이 시작해요.</li>
       <li><b>광대</b> — 다른 카드와 함께 내면 그 숫자로 쳐요. 광대만 내면 13이에요.</li>
-      <li><b>신분</b> — 먼저 손을 다 턴 순서대로 다음 판의 대달무티, 소달무티, 평민, 소노예, 대노예가 돼요. 첫 판은 카드 뽑기처럼 무작위예요.</li>
+      <li><b>신분</b> — 첫 판은 각자 카드를 한 장씩 뽑아 숫자가 작은 사람부터 높은 신분이 돼요(광대는 13, 같으면 다시 뽑기). 다음 판부터는 먼저 손을 다 턴 순서대로 대달무티, 소달무티, 평민, 소노예, 대노예가 돼요.</li>
       <li><b>세금</b> — 판이 시작되면 대노예는 가장 좋은 카드 2장을 대달무티에게, 소노예는 1장을 소달무티에게 바쳐요. 받은 사람은 아무 카드나 같은 장수만큼 돌려줘요.</li>
       <li><b>혁명</b> — 광대 2장을 받은 사람은 혁명을 선언할 수 있어요. 그 판은 세금이 없고, 대노예가 선언하면 <b>대혁명</b>으로 신분이 통째로 뒤집혀요.</li>
       <li><b>점수</b> — 판마다 1등이 (인원−1)점, 꼴찌가 0점을 받아 쌓여요.</li>
@@ -193,9 +204,9 @@ input::placeholder{color:rgba(251,239,217,.5)}
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="firebase-config.js?v=2"></script>
-<script src="net.js?v=2"></script>
-<script src="logic.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="firebase-config.js?v=3"></script>
+<script src="net.js?v=3"></script>
+<script src="logic.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
